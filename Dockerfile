@@ -23,8 +23,8 @@ COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=frontend /src/frontend/dist /usr/share/nginx/html
 EXPOSE 80
 
-# Render runs the complete website as a single service. Compose still selects api/web.
-FROM api AS render
+# 單一容器同時提供網站與 API。Compose 會分別建置 api 和 web。
+FROM api AS production
 COPY --from=frontend /src/frontend/dist /app/wwwroot
 ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
