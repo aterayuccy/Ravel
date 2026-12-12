@@ -1,4 +1,4 @@
-name: Verify application
+name: 建置與測試
 on: [push, pull_request]
 jobs:
   verify:
@@ -34,8 +34,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --prefix frontend
       - run: npm run build --prefix frontend
+      - run: node --test tests/*.test.mjs
       - run: dotnet build tests/CaptionExtracter.Checks.csproj
-      - name: Verify PostgreSQL integration
+      - name: PostgreSQL 整合測試
         shell: bash
         run: |
           dotnet run --no-build --project backend --urls http://127.0.0.1:5080 > /tmp/caption-api.log 2>&1 &
@@ -46,4 +47,16 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:5080/api/ready
-          dotnet run --no-build --project tests/CaptionExtracter.Checks.csproj -- --subtitles
+          dotnet run --no-build --project tests/CaptionExtracter.Checks.csproj -- --subtitles --account
+      - name: 公開頁面與 API 存取控制測試
+        shell: bash
+        run: |
+          dotnet run --no-build --project backend --urls http://127.0.0.1:5081 --webroot "$GITHUB_WORKSPACE/frontend/dist" > /tmp/caption-security.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5081/api/ready; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:5081/api/ready
+          SECURITY_BASE_URL=http://127.0.0.1:5081 node --test tests/discovery-security.test.mjs

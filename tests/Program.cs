@@ -24,22 +24,33 @@ foreach (var url in new[] { "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ",
 var pg = new Npgsql.NpgsqlConnectionStringBuilder(Database.PostgresConnectionString("postgresql://tester:p%40ss%3Aword@db.example.test/neondb?sslmode=require"));
 Check(pg.Host=="db.example.test" && pg.Port==5432 && pg.Username=="tester" && pg.Password=="p@ss:word" && pg.Database=="neondb", "Parse PostgreSQL URI without losing escaped credentials");
 Check(pg.SslMode==Npgsql.SslMode.VerifyFull && pg.MaxPoolSize==10, "Cloud database verifies TLS identity and limits connection pool");
-Console.WriteLine($"{passed} checks passed.");
 Check(VideoService.DescribeFailure(new Exception("Sign in to confirm you’re not a bot")).Code == "youtube_bot_check", "Identify upstream bot verification");
 Check(VideoService.DescribeFailure(new HttpRequestException("upstream", null, HttpStatusCode.TooManyRequests)).Code == "youtube_rate_limit", "Distinguish upstream rate limit from local quota");
 Check(!VideoService.DescribeFailure(new Exception("secret upstream URL")).Message.Contains("secret"), "Do not expose upstream error details");
-if (args.Contains("--youtube"))
+Check(VideoService.ThumbnailUrl("F7WEN5wOGZs","https://i.ytimg.com/vi/F7WEN5wOGZs/maxresdefault.jpg").EndsWith("/maxresdefault.jpg"),
+    "Accept the YouTube thumbnail host allowed by the image policy");
+foreach(var unsafeThumbnail in new[] { "http://i.ytimg.com/unsafe.jpg", "https://evil.example/track.jpg", "https://i.ytimg.com:444/image.jpg", "https://name@i.ytimg.com/image.jpg" })
+    Check(VideoService.ThumbnailUrl("F7WEN5wOGZs",unsafeThumbnail)=="https://i.ytimg.com/vi/F7WEN5wOGZs/hqdefault.jpg",
+        "Unsafe thumbnail sources fall back to the public YouTube thumbnail");
+if (args.Contains("--youtube") && !args.Contains("--subtitles"))
 {
     using var log = Microsoft.Extensions.Logging.LoggerFactory.Create(b => Microsoft.Extensions.Logging.ConsoleLoggerExtensions.AddConsole(b));
     var videos = new VideoService(log.CreateLogger<VideoService>());
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
     var video = await videos.Inspect("https://www.youtube.com/watch?v=Y-lawBXkuJI", timeout.Token);
+    Check(!string.IsNullOrWhiteSpace(video.Title) && !string.IsNullOrWhiteSpace(video.ChannelName),
+        "Video cards receive the actual title and channel name");
+    Check(Uri.TryCreate(video.ThumbnailUrl, UriKind.Absolute, out var thumbnail) && thumbnail.Scheme == "https",
+        "Video cards receive an HTTPS thumbnail URL");
     Console.WriteLine($"Video {video.Id}: {video.Tracks.Length} subtitle tracks");
     if(video.Tracks.Length>0) {
         var captions=await videos.Captions(video.Id,video.Tracks[0].Code,timeout.Token);
         Console.WriteLine($"Read {captions.Captions.Length} captions ({video.Tracks[0].Code})");
     }
 }
-if (args.Contains("--subtitles")) await SubtitleChecks.Run();
+if (args.Contains("--subtitles")) await SubtitleChecks.Run(args.Contains("--youtube"));
+if (args.Contains("--account")) await AccountChecks.Run();
+GuestChecks.Run(Check);
+Console.WriteLine($"{passed} checks passed.");
 
 

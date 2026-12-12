@@ -7,7 +7,15 @@ $cases = @(
     @{ Path='/api/poe/status'; Method='GET'; Expected=404; Headers=@{} },
     @{ Path='/api/auth/logout'; Method='POST'; Expected=403; Headers=@{} },
     @{ Path='/api/analyze'; Method='POST'; Expected=404; Headers=@{'X-Caption-Request'='1'} },
-    @{ Path='/api/videos/captions'; Method='POST'; Expected=401; Headers=@{'X-Caption-Request'='1'} },
+    @{ Path='/api/videos/inspect'; Method='POST'; Expected=400; Headers=@{'X-Caption-Request'='1'} },
+    @{ Path='/api/videos/captions'; Method='POST'; Expected=400; Headers=@{'X-Caption-Request'='1'} },
+    @{ Path='/api/videos/captions'; Method='POST'; Expected=403; Headers=@{} },
+    @{ Path='/api/subtitles'; Method='GET'; Expected=401; Headers=@{} },
+    @{ Path='/api/subtitles'; Method='POST'; Expected=401; Headers=@{'X-Caption-Request'='1'} },
+    @{ Path='/api/subtitles/nonexistent'; Method='DELETE'; Expected=401; Headers=@{'X-Caption-Request'='1'} },
+    @{ Path='/api/subtitles/nonexistent'; Method='DELETE'; Expected=403; Headers=@{} },
+    @{ Path='/api/categories'; Method='GET'; Expected=401; Headers=@{} },
+    @{ Path='/api/categories'; Method='POST'; Expected=401; Headers=@{'X-Caption-Request'='1'} },
     @{ Path='/api/translate'; Method='POST'; Expected=404; Headers=@{'X-Caption-Request'='1'} },
     @{ Path='/api/personalize'; Method='POST'; Expected=404; Headers=@{'X-Caption-Request'='1'} }
 )

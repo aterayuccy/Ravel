@@ -1,0 +1,175 @@
+/* Collection controls use the same workspace, sidebar and cards as the queue. */
+.queue-workspace .collection-sidebar .queue-heading,
+.queue-workspace .collection-sidebar .collection-search-field,
+.queue-workspace .collection-sidebar .folder-heading,
+.queue-workspace .collection-sidebar .new-folder,
+.queue-workspace .collection-sidebar .collection-sidebar-hint {
+  flex-shrink: 0;
+}
+
+.queue-workspace .collection-search-field {
+  margin-bottom: 18px;
+}
+
+.queue-workspace .collection-search-field > label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.queue-workspace .collection-search {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.queue-workspace .collection-search > svg {
+  flex-shrink: 0;
+}
+
+.queue-workspace .collection-search input {
+  min-width: 0;
+  min-height: 48px;
+}
+
+.queue-workspace .collection-search .icon-button {
+  flex-shrink: 0;
+  min-height: 30px;
+  min-width: 30px;
+  padding: 5px;
+}
+
+.queue-workspace .collection-sidebar .folder-heading {
+  padding: 0 0 8px;
+}
+
+.queue-workspace .collection-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-height: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c2ceba transparent;
+}
+
+.queue-workspace .collection-sidebar .folder-button {
+  width: 100%;
+  flex-shrink: 0;
+  border: 0;
+}
+
+.queue-workspace .collection-sidebar .new-folder {
+  margin-top: 18px;
+  padding: 16px 10px 0;
+}
+
+.queue-workspace .collection-sidebar-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.queue-workspace .collection-results-heading {
+  position: relative;
+}
+
+.queue-workspace .collection-results-heading.has-actions h1 {
+  padding-right: 90px;
+}
+
+.queue-workspace .collection-results-heading h1 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.queue-workspace .collection-results-heading .folder-actions {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.queue-workspace .collection-empty > button {
+  margin-top: 20px;
+}
+
+.queue-workspace .saved-card-manage {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 6px;
+  border: 1px solid #ffffffc9;
+  border-radius: 9px;
+  background: #fffffff0;
+  color: #34573f;
+  box-shadow: 0 2px 12px #19352220;
+}
+
+.queue-workspace .saved-card-manage:hover {
+  background: #fff;
+}
+
+.queue-workspace .saved-card-manage:focus-visible {
+  outline: 2px solid #35654b;
+  outline-offset: 3px;
+}
+
+.saved-video-dialog {
+  width: 470px;
+}
+
+.saved-video-dialog h2 {
+  padding-right: 12px;
+  overflow-wrap: anywhere;
+}
+
+.saved-video-dialog .saved-video-details {
+  margin-bottom: 22px;
+}
+
+.saved-video-dialog .saved-category-field {
+  display: block;
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.saved-video-dialog select {
+  margin-top: 8px;
+}
+
+.saved-video-dialog .error,
+.saved-video-dialog .notice {
+  margin: 18px 0 0;
+}
+
+.saved-video-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.saved-video-dialog-actions .cancel-save {
+  margin: 0;
+  padding: 11px 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 800px) {
+  .queue-workspace .collection-sidebar nav {
+    max-height: 240px;
+  }
+}
