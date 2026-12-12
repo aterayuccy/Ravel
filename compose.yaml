@@ -1,15 +1,14 @@
 services:
   db:
-    image: mysql:8.4
+    image: postgres:17
     environment:
-      MYSQL_DATABASE: caption_notes
-      MYSQL_USER: caption
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      POSTGRES_DB: caption_notes
+      POSTGRES_USER: caption
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - mysql-data:/var/lib/mysql
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -19,7 +18,9 @@ services:
       target: api
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: Server=db;Database=caption_notes;User ID=caption;Password=${MYSQL_PASSWORD}
+      Database__Provider: Postgres
+      ConnectionStrings__Database: Host=db;Port=5432;Database=caption_notes;Username=caption;SSL Mode=Disable
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - api-keys:/app/.data/keys
     depends_on:
@@ -34,6 +35,6 @@ services:
     depends_on:
       - api
 volumes:
-  mysql-data:
+  postgres-data:
   api-keys:
 

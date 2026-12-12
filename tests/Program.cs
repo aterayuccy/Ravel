@@ -24,6 +24,20 @@ foreach (var url in new[] { "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ",
 var pg = new Npgsql.NpgsqlConnectionStringBuilder(Database.PostgresConnectionString("postgresql://tester:p%40ss%3Aword@db.example.test/neondb?sslmode=require"));
 Check(pg.Host=="db.example.test" && pg.Port==5432 && pg.Username=="tester" && pg.Password=="p@ss:word" && pg.Database=="neondb", "Parse PostgreSQL URI without losing escaped credentials");
 Check(pg.SslMode==Npgsql.SslMode.VerifyFull && pg.MaxPoolSize==10, "Cloud database verifies TLS identity and limits connection pool");
+using var localConfig = new ConfigurationManager();
+localConfig["ConnectionStrings:Database"] = "Host=127.0.0.1;Database=caption_local;Username=caption;SSL Mode=Disable";
+using (var localDb = Database.Connect(localConfig))
+    Check(localDb is Npgsql.NpgsqlConnection && localDb.Database == "caption_local", "Default to PostgreSQL without a provider setting");
+localConfig["Database:Provider"] = "MySql";
+try
+{
+    using var legacyDb = Database.Connect(localConfig);
+    throw new Exception("FAIL: Unsupported database provider was accepted");
+}
+catch (AppError e)
+{
+    Check(e.Status == 503 && e.Code == "invalid_database_provider", "Reject stale provider settings before connecting");
+}
 Check(VideoService.DescribeFailure(new Exception("Sign in to confirm you’re not a bot")).Code == "youtube_bot_check", "Identify upstream bot verification");
 Check(VideoService.DescribeFailure(new HttpRequestException("upstream", null, HttpStatusCode.TooManyRequests)).Code == "youtube_rate_limit", "Distinguish upstream rate limit from local quota");
 Check(!VideoService.DescribeFailure(new Exception("secret upstream URL")).Message.Contains("secret"), "Do not expose upstream error details");

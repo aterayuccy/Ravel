@@ -1,19 +1,22 @@
 using System.Data;
 using System.Data.Common;
-using MySqlConnector;
 using Npgsql;
 
 namespace CaptionExtracter;
 
 public static class Database
 {
-    public static bool IsPostgres(IConfiguration config) => string.Equals(config["Database:Provider"], "Postgres", StringComparison.OrdinalIgnoreCase);
-
     public static DbConnection Connect(IConfiguration config)
     {
-        var value=config.GetConnectionString("Database");
-        if(string.IsNullOrWhiteSpace(value)) throw new AppError(503,"尚未設定資料庫連線。請參閱 README。");
-        return IsPostgres(config) ? new NpgsqlConnection(PostgresConnectionString(value)) : new MySqlConnection(value);
+        var provider = config["Database:Provider"]?.Trim();
+        if (!string.IsNullOrEmpty(provider) &&
+            !provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase) &&
+            !provider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase))
+            throw new AppError(503, "僅支援 PostgreSQL。請將 Database__Provider 設為 Postgres 並更新資料庫連線。", "invalid_database_provider");
+
+        var value = config.GetConnectionString("Database");
+        if (string.IsNullOrWhiteSpace(value)) throw new AppError(503, "尚未設定資料庫連線。請參閱 README。");
+        return new NpgsqlConnection(PostgresConnectionString(value));
     }
 
     public static string PostgresConnectionString(string value)
@@ -44,5 +47,5 @@ public static class Database
         command.Parameters.Add(parameter);
     }
 
-    public static bool IsDuplicate(DbException error) => error is MySqlException {Number:1062} or PostgresException {SqlState:"23505"};
+    public static bool IsDuplicate(DbException error) => error is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 }

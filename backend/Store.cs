@@ -1,13 +1,10 @@
-using MySqlConnector;
 using System.Data.Common;
 using System.Text.Json;
-
 
 namespace CaptionExtracter;
 
 public sealed class Store(IConfiguration config)
 {
-    private bool Postgres => Database.IsPostgres(config);
     private DbConnection Connection() => Database.Connect(config);
 
     public async Task CheckReady(CancellationToken ct)
@@ -23,75 +20,7 @@ public sealed class Store(IConfiguration config)
         await using var db = Connection();
         await db.OpenAsync(ct);
         await using var cmd = db.CreateCommand();
-        if (Postgres) { await InitPostgres(cmd, ct); return; }
         cmd.CommandText = """
-            CREATE TABLE IF NOT EXISTS users (
-              id CHAR(32) PRIMARY KEY, email VARCHAR(254) NOT NULL UNIQUE,
-              name VARCHAR(60) NOT NULL, password_hash TEXT NOT NULL
-            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-            CREATE TABLE IF NOT EXISTS saved_subtitles (
-              id CHAR(32) PRIMARY KEY, user_id CHAR(32) NOT NULL,
-              video_id CHAR(11) NOT NULL, language VARCHAR(30) NOT NULL,
-              title TEXT NOT NULL, captions JSON NOT NULL, created_at DATETIME(6) NOT NULL,
-              channel_name TEXT NULL, thumbnail_url TEXT NULL,
-              FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-              UNIQUE KEY ix_subtitle_source(user_id, video_id, language)
-            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-            """;
-        await cmd.ExecuteNonQueryAsync(ct);
-        cmd.CommandText = """
-            CREATE TABLE IF NOT EXISTS subtitle_categories (
-              id CHAR(32) PRIMARY KEY, user_id CHAR(32) NOT NULL, name VARCHAR(40) NOT NULL,
-              FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-              UNIQUE KEY ix_category_name(user_id,name)
-            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-            """;
-        await cmd.ExecuteNonQueryAsync(ct);
-        cmd.CommandText = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='saved_subtitles' AND column_name='category_id'";
-        if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 0)
-        {
-            cmd.CommandText = "ALTER TABLE saved_subtitles ADD COLUMN category_id CHAR(32) NULL, ADD CONSTRAINT fk_subtitle_category FOREIGN KEY (category_id) REFERENCES subtitle_categories(id) ON DELETE SET NULL";
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
-        foreach (var column in new[] { "channel_name", "thumbnail_url" })
-        {
-            cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='saved_subtitles' AND column_name='{column}'";
-            if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 0)
-            {
-                cmd.CommandText = $"ALTER TABLE saved_subtitles ADD COLUMN {column} TEXT NULL";
-                await cmd.ExecuteNonQueryAsync(ct);
-            }
-        }
-        cmd.CommandText = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='users' AND column_name='username'";
-        if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 0)
-        {
-            cmd.CommandText = "ALTER TABLE users ADD COLUMN username VARCHAR(60) NULL, ADD UNIQUE INDEX ix_username(username)";
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
-        // Preserve existing accounts and notes; duplicate legacy names receive a stable ID suffix.
-        cmd.CommandText = "SELECT id,name FROM users WHERE username IS NULL ORDER BY id";
-        var legacy = new List<(string Id, string Name)>();
-        await using (var reader = await cmd.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct)) legacy.Add((reader.GetString(0), reader.GetString(1).Trim()));
-        foreach (var (id, name) in legacy)
-        {
-            var candidate = string.IsNullOrWhiteSpace(name) ? "user_" + id : name;
-            cmd.CommandText = "UPDATE users SET username=@username WHERE id=@id AND username IS NULL";
-            cmd.Parameters.Clear();
-            cmd.AddValue("@id", id);
-            cmd.AddValue("@username", candidate);
-            try { await cmd.ExecuteNonQueryAsync(ct); }
-            catch (DbException e) when (Database.IsDuplicate(e))
-            {
-                cmd.Parameters["@username"].Value = candidate[..Math.Min(candidate.Length, 26)] + "_" + id;
-                await cmd.ExecuteNonQueryAsync(ct);
-            }
-        }
-    }
-
-    private static async Task InitPostgres(DbCommand cmd, CancellationToken ct)
-    {
-        cmd.CommandText="""
             CREATE TABLE IF NOT EXISTS users (
               id VARCHAR(32) PRIMARY KEY, email VARCHAR(254) NOT NULL UNIQUE,
               name VARCHAR(60) NOT NULL, password_hash TEXT NOT NULL, username VARCHAR(60) NOT NULL
@@ -153,8 +82,7 @@ public sealed class Store(IConfiguration config)
     {
         await using var db = Connection();
         await db.OpenAsync(ct);
-        await using var cmd = Database.Command("UPDATE users SET username=@name,name=@name WHERE id=@id AND " +
-            (Postgres ? "password_hash=@hash" : "BINARY password_hash=BINARY @hash"), db);
+        await using var cmd = Database.Command("UPDATE users SET username=@name,name=@name WHERE id=@id AND password_hash=@hash", db);
         cmd.AddValue("@name",username);cmd.AddValue("@id",owner);cmd.AddValue("@hash",expectedHash);
         try { return await cmd.ExecuteNonQueryAsync(ct)==1; }
         catch(DbException e) when(Database.IsDuplicate(e)) { throw new AppError(409,"此使用者名稱已有人使用，請換一個名稱或登入。","username_taken"); }
@@ -164,8 +92,7 @@ public sealed class Store(IConfiguration config)
     {
         await using var db = Connection();
         await db.OpenAsync(ct);
-        await using var cmd = Database.Command("UPDATE users SET password_hash=@next WHERE id=@id AND " +
-            (Postgres ? "password_hash=@previous" : "BINARY password_hash=BINARY @previous"), db);
+        await using var cmd = Database.Command("UPDATE users SET password_hash=@next WHERE id=@id AND password_hash=@previous", db);
         cmd.AddValue("@id", owner);cmd.AddValue("@previous", expectedHash);cmd.AddValue("@next", newHash);
         return await cmd.ExecuteNonQueryAsync(ct) == 1;
     }
@@ -177,8 +104,7 @@ public sealed class Store(IConfiguration config)
         await using var transaction = await db.BeginTransactionAsync(ct);
         // Existing owner foreign keys cascade to categories, saved subtitles and legacy
         // results/Poe connections. The guarded delete and all cascades are one transaction.
-        await using var cmd = Database.Command("DELETE FROM users WHERE id=@id AND " +
-            (Postgres ? "password_hash=@previous" : "BINARY password_hash=BINARY @previous"), db);
+        await using var cmd = Database.Command("DELETE FROM users WHERE id=@id AND password_hash=@previous", db);
         cmd.Transaction = transaction;
         cmd.AddValue("@id", owner);cmd.AddValue("@previous", expectedHash);
         var removed = await cmd.ExecuteNonQueryAsync(ct) == 1;
@@ -190,19 +116,13 @@ public sealed class Store(IConfiguration config)
     {
         await using var db = Connection();
         await db.OpenAsync(ct);
-        await using var cmd = Database.Command(Postgres ? """
+        await using var cmd = Database.Command("""
             INSERT INTO saved_subtitles(id,user_id,video_id,language,title,captions,created_at,channel_name,thumbnail_url)
             VALUES(@id,@owner,@video,@language,@title,CAST(@captions AS jsonb),@date,@channel,@thumbnail)
             ON CONFLICT(user_id,video_id,language) DO UPDATE SET title=EXCLUDED.title,captions=EXCLUDED.captions,
                 channel_name=COALESCE(EXCLUDED.channel_name,saved_subtitles.channel_name),
                 thumbnail_url=COALESCE(EXCLUDED.thumbnail_url,saved_subtitles.thumbnail_url)
             RETURNING id;
-            """ : """
-            INSERT INTO saved_subtitles(id,user_id,video_id,language,title,captions,created_at,channel_name,thumbnail_url)
-            VALUES(@id,@owner,@video,@language,@title,@captions,@date,@channel,@thumbnail)
-            ON DUPLICATE KEY UPDATE title=@title,captions=@captions,
-                channel_name=COALESCE(@channel,channel_name),thumbnail_url=COALESCE(@thumbnail,thumbnail_url);
-            SELECT id FROM saved_subtitles WHERE user_id=@owner AND video_id=@video AND language=@language;
             """, db);
         cmd.AddValue("@id", subtitle.Id);
         cmd.AddValue("@owner", owner);

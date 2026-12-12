@@ -24,6 +24,7 @@ public static class ApiMessages
         ["找不到這份字幕或分類，請重新整理收藏。"] = "These subtitles or this category were not found. Refresh your collection.",
         ["尚未設定資料庫連線。請參閱 README。"] = "The database connection has not been configured. Please contact the site administrator.",
         ["PostgreSQL 連線設定格式不正確。"] = "The database connection configuration is invalid. Please contact the site administrator.",
+        ["僅支援 PostgreSQL。請將 Database__Provider 設為 Postgres 並更新資料庫連線。"] = "Only PostgreSQL is supported. Set Database__Provider to Postgres and update the database connection.",
         ["請輸入有效的 HTTPS YouTube 影片網址。"] = "Please enter a valid HTTPS YouTube video URL.",
         ["僅接受 YouTube watch、youtu.be、shorts 或 live 影片網址。"] = "Please use a YouTube watch, youtu.be, Shorts, or live video URL.",
         ["找不到所選語言的字幕，請重新讀取影片並選擇其他字幕語言。"] = "Subtitles are not available in the selected language. Read the video again and choose another language.",

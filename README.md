@@ -10,7 +10,7 @@ DownTube 讓使用者透過字幕搜尋 YouTube 影片中的特定片段。輸�
 
 | 前端 | 後端 | 資料庫 | 部署與測試 |
 | --- | --- | --- | --- |
-| React 19、Vite | C#、ASP.NET Core 10、YoutubeExplode | PostgreSQL（Neon）、MySQL 8.4 | alwaysdata、Docker Compose、GitHub Actions |
+| React 19、Vite | C#、ASP.NET Core 10、YoutubeExplode | PostgreSQL（正式站使用 Neon） | alwaysdata、Docker Compose、GitHub Actions |
 
 ## 實作重點
 
@@ -34,21 +34,21 @@ cd DownTube
 Copy-Item .env.example .env
 ```
 
-在 `.env` 分別設定 `MYSQL_PASSWORD` 與 `MYSQL_ROOT_PASSWORD`，再執行 `docker compose up --build`。開啟 [本機網站](http://localhost:8080/) 即可使用。
+在 `.env` 將 `POSTGRES_PASSWORD` 換成自訂密碼，再執行 `docker compose up --build`。開啟 [本機網站](http://localhost:8080/) 即可使用。
 
-Compose 會啟動 Nginx、ASP.NET Core API 與 MySQL。資料庫與登入金鑰存放在 Docker 具名磁碟區。本機帳號及收藏與線上站各自獨立。
+Compose 會啟動 Nginx、ASP.NET Core API 與 PostgreSQL 17。資料庫與登入金鑰存放在 Docker 具名磁碟區。本機帳號及收藏與正式站各自獨立。
 
 </details>
 
 <details>
 <summary>分別啟動前後端</summary>
 
-安裝 .NET 10 SDK、Node.js 22 及 MySQL 8.4。先建立本機資料庫與使用者，再將下方連線字串換成本機設定。
+安裝 .NET 10 SDK、Node.js 22 及 PostgreSQL。先建立本機角色 `caption`，並以該角色為擁有者建立 `caption_notes` 資料庫。依本機設定調整下方連線字串。
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
-$env:Database__Provider = 'MySql'
-$env:ConnectionStrings__Database = 'Server=127.0.0.1;Database=caption_notes;User ID=caption;Password=YOUR_LOCAL_PASSWORD'
+$env:Database__Provider = 'Postgres'
+$env:ConnectionStrings__Database = 'Host=127.0.0.1;Port=5432;Database=caption_notes;Username=caption;Password=YOUR_LOCAL_PASSWORD;SSL Mode=Disable'
 dotnet run --project backend --urls http://127.0.0.1:5080
 ```
 
@@ -60,6 +60,8 @@ npm run dev --prefix frontend
 ```
 
 開啟 [前端網站](http://127.0.0.1:5173/)。Vite 會將 `/api` 請求轉送到 [本機 API](http://127.0.0.1:5080/api/health)。
+
+在 Windows 上，若已將連線字串寫入 `backend/appsettings.Development.json` 並安裝前端套件，也可以用 `./start-dev.ps1` 啟動、`./stop-dev.ps1` 停止。腳本會管理 `.tools/postgres-data` 下已初始化的專案專用 PostgreSQL，使用其他本機 PostgreSQL 時請先啟動該服務。
 
 </details>
 
