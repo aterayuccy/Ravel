@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoute, videoPath, readRoute, navigateRoute } from '../frontend/routes.js';
+import { parseRoute, videoPath, readRoute, restoreRoute, navigateRoute } from '../frontend/routes.js';
 
 const id = 'Y-lawBXkuJI';
 const video = `/videos/${id}`;
@@ -13,11 +13,11 @@ test('Home, favorites and video pages have distinct canonical URLs', () => {
   assert.deepEqual(parseRoute(`${video}/`), { page:'detail', videoId:id, language:'', path:video });
 });
 
-test('Video URLs preserve the selected language while discarding unrelated parameters', () => {
+test('Old video URLs restore the track but canonical video URLs are language-neutral', () => {
   assert.deepEqual(parseRoute(video, '?tracking=1&lang=zh%2DHant'), {
-    page:'detail', videoId:id, language:'zh-Hant', path:`${video}?lang=zh-Hant`
+    page:'detail', videoId:id, language:'zh-Hant', path:video
   });
-  assert.equal(videoPath(id, 'en_US'), `${video}?lang=en_US`);
+  assert.equal(videoPath(id), video);
   assert.equal(parseRoute(video, '?lang=').path, video);
   assert.equal(readRoute({ pathname:video, search:'?lang=en' }).language, 'en');
 });
@@ -26,7 +26,7 @@ test('Malformed and ambiguous language parameters are rejected', () => {
   for (const search of ['?lang=en&lang=zh', '?lang=en%2Fzh', '?lang=%E0%A4%A', '?lang=hello+world', `?lang=${'x'.repeat(31)}`]) {
     assert.equal(parseRoute(video, search).page, 'not-found', search);
   }
-  for (const language of [null, 123, 'en/zh', 'a b', 'x'.repeat(31)]) assert.throws(() => videoPath(id, language));
+  for (const track of [123, 'en/zh', 'a b', 'x'.repeat(31)]) assert.throws(() => navigateRoute({}, {}, video, {state:{track}}));
 });
 
 test('Unknown, unsafe, incomplete and malformed encoded paths remain not-found', () => {
@@ -45,10 +45,12 @@ function fakeBrowser(initial = '/') {
   const calls = [];
   const record = method => (state, title, path) => {
     calls.push({ method, state, title, path });
+    history.state=state;
     const url = new URL(path, 'https://caption.test');
     location.pathname=url.pathname;location.search=url.search;
   };
-  return { location, calls, history:{pushState:record('push'),replaceState:record('replace')} };
+  const history={pushState:record('push'),replaceState:record('replace'),state:null};
+  return { location, calls, history };
 }
 
 test('Navigation pushes distinct pages and retains caller history state', () => {
@@ -59,9 +61,9 @@ test('Navigation pushes distinct pages and retains caller history state', () => 
   assert.equal(route.page, 'detail');
   assert.deepEqual(browser.calls, [
     {method:'push',state:{},title:'',path:'/favorites'},
-    {method:'push',state,title:'',path:`${video}?lang=en`}
+    {method:'push',state:{...state,track:'en'},title:'',path:video}
   ]);
-  assert.deepEqual(readRoute(browser.location), route);
+  assert.deepEqual(readRoute(browser.location,browser.history.state), route);
 });
 
 test('Replace navigation and same-page navigation do not add history entries', () => {
@@ -71,6 +73,19 @@ test('Replace navigation and same-page navigation do not add history entries', (
   navigateRoute(browser.history,browser.location,video,{state:{from:'workspace'}});
   assert.deepEqual(browser.calls.map(call=>call.method), ['replace','replace','replace']);
   assert.equal(browser.location.pathname, video);
+});
+
+test('Track changes survive refresh and Back without a language in the URL', () => {
+  const {history,location,calls}=fakeBrowser(video);
+  location.search='?lang=zh-TW';
+  history.state={fromFavorites:true};
+  assert.equal(restoreRoute(history,location).language,'zh-TW');
+  assert.equal(location.search,'');
+  assert.equal(history.state.fromFavorites,true);
+  navigateRoute(history,location,video,{state:{track:'en'}});
+  assert.equal(restoreRoute(history,location).language,'en');
+  assert.equal(readRoute(location,calls[0].state).language,'zh-TW');
+  assert.deepEqual(calls.map(c=>[c.method,c.path]),[['replace',video],['push',video]]);
 });
 
 test('Navigation cannot push external, API, unknown or hash-only destinations', () => {

@@ -10,6 +10,8 @@ after(()=>server.close());
 const {default:Reader}=await server.ssrLoadModule('/SubtitleReader.jsx');
 const {PreferencesProvider}=await server.ssrLoadModule('/preferences.jsx');
 const {savePreference}=await server.ssrLoadModule('/preferences.js');
+const {default:AuthDialog}=await server.ssrLoadModule('/AuthDialog.jsx');
+const {default:SiteHeader}=await server.ssrLoadModule('/SiteHeader.jsx');
 const captions=[{start:0,duration:0,text:'First subtitle'},{start:0,duration:0,text:' '},{start:0,duration:1,text:'Same start, separate text'},{start:2,duration:null,text:'Uses blank boundary'},{start:4,duration:null,text:'\n '},{start:6,duration:1,text:'Final subtitle'}];
 function render(data,locale='en'){
  savePreference('locale',locale);
@@ -42,4 +44,25 @@ test('Timing diagnostics and empty-only subtitles explain the actual problem in 
  const empty=render([{start:0,duration:0,text:' '}],'zh-TW');
  assert.ok(empty.includes('沒有可匯出為 SRT 的非空白字幕'));
  assert.equal((empty.match(/class="caption"/g)||[]).length,0);
+});
+
+test('Both languages use Ravel and only registration enforces the new password rule',()=>{
+  const renderComponent=(component,props)=>renderToStaticMarkup(React.createElement(PreferencesProvider,null,React.createElement(component,props)));
+  for (const [lang,login,register] of [['zh-TW','登入','註冊'],['en','Sign in','Sign up']]) {
+    savePreference('locale',lang);
+    assert.ok(renderComponent(SiteHeader,{}).includes('<strong>Ravel</strong>'));
+    for(const [mode,title] of [['login',login],['register',register]]) {
+      const html=renderComponent(AuthDialog,{mode});
+      assert.ok(html.includes('<dialog class="account-dialog"'));
+      assert.ok(html.includes('<h2 id="auth-title">'+title+'</h2>'));
+      const password=html.match(/<input type="password"[^>]*>/)[0];
+      if(mode==='login') assert.doesNotMatch(password,/pattern=|minlength=/i);
+      else {
+        assert.match(password,/minlength="10"/i);
+        const rule=new RegExp(password.match(/pattern="([^"]+)"/)[1]);
+        assert.ok(rule.test('abc1234567') && rule.test('abc123456!'));
+        assert.ok(!rule.test('1234567890') && !rule.test('abcdefghij'));
+      }
+    }
+  }
 });

@@ -10,17 +10,18 @@ import { PreferencesProvider, usePreferences } from './preferences.jsx';
 import { getLocale, getTheme, localizeMessage } from './preferences.js';
 import { api } from './client.js';
 import { addQueueItem, loadQueuedVideos, MAX_QUEUE_SIZE } from './video-queue.js';
-import { readRoute, navigateRoute, videoPath } from './routes.js';
+import { restoreRoute, navigateRoute, videoPath } from './routes.js';
 import { canUseVideoEntry, loadVideoRoute } from './video-route.js';
 import './site.css';
 
+const trackKey = (id, language) => id + ':' + language;
+
 function App() {
   const {locale,t}=usePreferences();
-  const siteName=t('DownTube','Youtube 字幕閱讀器');
   const [accountNotice,setAccountNotice]=useState('');
   const [user,setUser]=useState(null), [authLoading,setAuthLoading]=useState(true), [auth,setAuth]=useState(null);
   const [url,setUrl]=useState(''), [queue,setQueue]=useState([]), [queueBusy,setQueueBusy]=useState(false), [queueNotice,setQueueNotice]=useState(''), [queueError,setQueueError]=useState('');
-  const [route,setRoute]=useState(()=>readRoute()), [routeRetry,setRouteRetry]=useState(0), [detailEntry,setDetailEntry]=useState(null);
+  const [route,setRoute]=useState(()=>restoreRoute(window.history, window.location)), [routeRetry,setRouteRetry]=useState(0), [detailEntry,setDetailEntry]=useState(null);
   const page=route.page, selectedId=route.videoId;
   const [busy,setBusy]=useState(false), [saving,setSaving]=useState(false), [error,setError]=useState('');
   const [items,setItems]=useState([]), [categories,setCategories]=useState([]);
@@ -39,7 +40,7 @@ function App() {
 
   useEffect(()=>{
     api('/auth/me').then(setUser).catch(()=>{}).finally(()=>setAuthLoading(false));
-    const pop=()=>acceptRoute(readRoute());
+    const pop=()=>acceptRoute(restoreRoute(window.history, window.location));
     window.addEventListener('popstate',pop);
     return ()=>{controller.current?.abort();routeController.current?.abort();window.removeEventListener('popstate',pop);};
   },[]);
@@ -51,14 +52,14 @@ function App() {
     if(page==='workspace' || page==='not-found') {setDetailEntry(null);return cleanup;}
     if(page==='library' && !user) {setItems([]);setCategories([]);navigate('/',{replace:true});return cleanup;}
     if(page==='detail') {
-      const candidate=readerCache.current.get(route.path);
+      const candidate=readerCache.current.get(trackKey(selectedId,route.language));
       const stored=canUseVideoEntry(candidate,user) ? candidate : null;
       const cached=window.history.state?.fromFavorites
         ? stored?.isLibrary ? stored : null
         : stored || queueRef.current.find(row=>canUseVideoEntry(row,user) && row.status==='ready' && row.id===route.videoId && (!route.language || row.source===route.language));
       if(cached) {
         setDetailEntry(cached);
-        if(!route.language) navigate(videoPath(cached.id,cached.source),{replace:true});
+        if(!route.language) navigate(videoPath(cached.id),{replace:true,state:{...window.history.state,track:cached.source}});
         return cleanup;
       }
       setDetailEntry(null);
@@ -75,14 +76,14 @@ function App() {
         } else {
           const loaded={...await loadVideoRoute(route,{user,api,signal:request.signal}),ownerId:user?.id || null};
           if(request.signal.aborted) return;
-          readerCache.current.set(videoPath(loaded.id,loaded.source),loaded);setDetailEntry(loaded);
+          readerCache.current.set(trackKey(loaded.id,loaded.source),loaded);setDetailEntry(loaded);
           if(!loaded.isLibrary) setQueue(previous=>{
             const exists=previous.some(row=>row.id===loaded.id);
             if(!exists && previous.length>=MAX_QUEUE_SIZE) return previous;
             const readyEntry={...loaded,status:'ready',error:''};
             return exists ? previous.map(row=>row.id===loaded.id ? readyEntry : row) : [...previous,readyEntry];
           });
-          if(!route.language) navigate(videoPath(loaded.id,loaded.source),{replace:true});
+          if(!route.language) navigate(videoPath(loaded.id),{replace:true,state:{...window.history.state,track:loaded.source}});
         }
       } catch(e) {
         if(request.signal.aborted || e.name==='AbortError') return;
@@ -91,14 +92,10 @@ function App() {
       } finally {if(!request.signal.aborted) setBusy(false);}
     })();
     return cleanup;
-  },[route.path,user?.id,authLoading,routeRetry]);
+  },[route.path,route.language,user?.id,authLoading,routeRetry]);
   useEffect(()=>{
-    const pageTitle = page==='library' ? t('My library','我的收藏')
-      : page==='detail' ? entry?.info.title || t('Video captions','影片字幕')
-      : page==='not-found' ? t('Page not found','找不到頁面') : '';
-    document.title = pageTitle ? pageTitle + ' · ' + siteName : 'DownTube';
     document.querySelector('meta[name=robots]')?.setAttribute('content',page==='workspace' ? 'index, follow' : 'noindex, nofollow');
-  },[page,entry?.info.title,siteName,t]);
+  },[page]);
   useLayoutEffect(()=>{
     const field=urlInput.current;if(!field) return;
     const resize=()=>{field.style.height='0px';field.style.height=`${Math.max(48,field.scrollHeight)}px`;};
@@ -106,9 +103,9 @@ function App() {
     const observer=new ResizeObserver(()=>{if(field.clientWidth!==width) {width=field.clientWidth;resize();}});
     observer.observe(field);return ()=>observer.disconnect();
   },[url,page]);
-  useEffect(()=>{if(focusContent.current && contentHeading.current) {contentHeading.current.focus();focusContent.current=false;}},[route.path,entry?.savedId,busy]);
+  useEffect(()=>{if(focusContent.current && contentHeading.current) {contentHeading.current.focus();focusContent.current=false;}},[route.path,route.language,entry?.savedId,busy]);
   function acceptRoute(next) {
-    if(routeRef.current.path!==next.path) {routeController.current?.abort();setBusy(false);setError('');setAuth(null);pending.current=null;}
+    if(routeRef.current.path!==next.path || routeRef.current.language!==next.language) {routeController.current?.abort();setBusy(false);setError('');setAuth(null);pending.current=null;}
     setRoute(next);focusContent.current=true;
   }
   function navigate(path,options) {acceptRoute(navigateRoute(window.history,window.location,path,options));}
@@ -137,12 +134,13 @@ function App() {
     } finally {if(controller.current===request) controller.current=null;setQueueBusy(false);}
   }
   function openQueueItem(row) {
-    readerCache.current.set(videoPath(row.id,row.source),row);
-    navigate(videoPath(row.id,row.source));
+    readerCache.current.set(trackKey(row.id,row.source),row);
+    navigate(videoPath(row.id),{state:{track:row.source}});
   }
   function changeSource(source) {
     if(operationLocked || source===entry?.source) return;
-    navigate(videoPath(entry.id,source));
+    setRouteRetry(value=>value+1);
+    navigate(videoPath(entry.id),{state:{track:source}});
   }
   async function logout() {
     setBusy(true);setError('');
@@ -189,8 +187,8 @@ function App() {
   function openSubtitle(id) {
     const item=items.find(row=>row.id===id);if(!item) return;
     // Resolve the saved content from the account rather than a stale public draft.
-    readerCache.current.delete(videoPath(item.videoId,item.sourceLanguage));
-    navigate(videoPath(item.videoId,item.sourceLanguage),{state:{fromFavorites:true}});
+    readerCache.current.delete(trackKey(item.videoId,item.sourceLanguage));
+    navigate(videoPath(item.videoId),{state:{fromFavorites:true,track:item.sourceLanguage}});
   }
   async function completeLogin(knownUser) {
     setAccountNotice('');
@@ -236,7 +234,7 @@ function App() {
         </div>
       </div>}
 
-      <p className="guide-link"><a href={locale==='en' ? '/guide/en/' : '/guide/zh-TW/'}>{t('How it works','使用說明')}</a></p>
+      <p className="guide-link"><a href="/guide/">{t('How it works','使用說明')}</a></p>
     </main>
     {auth && <AuthDialog mode={auth} setMode={setAuth} onClose={()=>{setAuth(null);pending.current=null;}} onSuccess={completeLogin}/>}
   </>;

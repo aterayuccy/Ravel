@@ -25,12 +25,13 @@ static class SubtitleChecks
             foreach(var client in new[] {a,b})
             {
                 client.DefaultRequestHeaders.Add("X-Caption-Request","1");
-                var login = new Credentials("subtitle_check_" + Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"));
+                var login = new Credentials("subtitle_check_" + Guid.NewGuid().ToString("N"), "A1" + Guid.NewGuid().ToString("N")[..8]);
                 var response = await client.PostAsJsonAsync("/api/auth/register", login);
                 response.EnsureSuccessStatusCode();
                 created.Add((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!);
                 credentials.Add(login);
             }
+            Assert(created.Count == 2, "Registration accepts 10-character alphanumeric passwords without symbols");
             var data = new SavedSubtitle(Guid.NewGuid().ToString("N"),"F7WEN5wOGZs","Subtitle test","zh-TW",[new(9.5,2.25,"字幕測試")],DateTime.UtcNow,
                 ChannelName:"收藏測試頻道",ThumbnailUrl:"https://i.ytimg.com/vi/F7WEN5wOGZs/maxresdefault.jpg");
             var id = await store.SaveSubtitle(created[0],data,default);

@@ -36,23 +36,30 @@ static class AccountChecks
         try
         {
             await store.Init(default);
-            var password = "Account test " + Guid.NewGuid().ToString("N");
-            var nextPassword = "Changed test " + Guid.NewGuid().ToString("N");
+            var password = "Account test 1 " + Guid.NewGuid().ToString("N");
+            var nextPassword = "A1!" + Guid.NewGuid().ToString("N")[..7];
+            var legacyPassword = System.Security.Cryptography.RandomNumberGenerator.GetString("abcdefghijklmnopqrstuvwxyz", 16);
             for(var index=0;index<3;index++)
             {
                 var id=Guid.NewGuid().ToString("N");
                 var account=new Account(id,id+"@isolated-check.invalid","account_check_"+id,"");
-                account=account with {PasswordHash=hasher.HashPassword(account,password)};
+                account=account with {PasswordHash=hasher.HashPassword(account,index == 1 ? legacyPassword : password)};
                 await store.Add(account,default);created.Add(account);
             }
             var owner=created[0];var other=created[1];var limited=created[2];
             using var a=Client();using var secondSession=Client();using var b=Client();using var limiter=Client();using var guest=Client();
-            await Login(a,owner,password);await Login(secondSession,owner,password);await Login(b,other,password);await Login(limiter,limited,password);
+            await Login(a,owner,password);await Login(secondSession,owner,password);await Login(b,other,legacyPassword);await Login(limiter,limited,password);
             Check((await guest.PostAsJsonAsync("/api/account/username",new {username="guest",currentPassword=password})).StatusCode==HttpStatusCode.Unauthorized,"Guests cannot rename accounts");
-            Check((await b.PostAsJsonAsync("/api/account/username",new {username=owner.Name.ToUpperInvariant(),currentPassword=password})).StatusCode==HttpStatusCode.Conflict,"Username collisions are rejected regardless of case");
+            Check((await b.PostAsJsonAsync("/api/account/username",new {username=owner.Name.ToUpperInvariant(),currentPassword=legacyPassword})).StatusCode==HttpStatusCode.Conflict,"Username collisions are rejected regardless of case");
             Check((await b.PostAsJsonAsync("/api/account/username",new {username="rename_"+other.Id,currentPassword="wrong"})).StatusCode==HttpStatusCode.Forbidden,"Renaming requires the current password");
             var renamed="rename_"+other.Id;
-            Check((await b.PostAsJsonAsync("/api/account/username",new {username=renamed,currentPassword=password})).IsSuccessStatusCode,"Account owner can select an unused username");
+            Check((await b.PostAsJsonAsync("/api/account/username",new {username=renamed,currentPassword=legacyPassword})).IsSuccessStatusCode,"An existing letters-only password still supports login and username changes");
+            using var missingDigit = await b.PostAsJsonAsync("/api/account/password", new {currentPassword=legacyPassword,newPassword="LettersOnly!"});
+            var policy = await missingDigit.Content.ReadFromJsonAsync<JsonElement>();
+            Check(missingDigit.StatusCode == HttpStatusCode.BadRequest && policy.GetProperty("code").GetString() == "invalid_password_format"
+                && policy.GetProperty("errorZh").GetString() == "密碼需為 10–128 個字元，並包含英文字母和數字。"
+                && policy.GetProperty("errorEn").GetString() == "Use 10–128 characters with at least one English letter and one digit.",
+                "Changing a legacy password requires a digit in the new password and reports both translations");
             Check((await b.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("name").GetString()==renamed && (await store.Find(renamed,default))?.Id==other.Id && await store.Find(other.Name,default) is null,"Renaming updates identity and login lookup without changing account ID");
             var me=await a.GetFromJsonAsync<JsonElement>("/api/auth/me");
             Check(me.GetProperty("id").GetString()==owner.Id && !me.TryGetProperty("passwordHash",out _),"Sign-in exposes identity but not credentials");
@@ -85,15 +92,15 @@ static class AccountChecks
             var wrongBody=await wrong.Content.ReadFromJsonAsync<JsonElement>();
             Check(wrongBody.GetProperty("error").GetString()=="Your current password is incorrect." && wrongBody.GetProperty("code").GetString()=="incorrect_current_password", "API errors default to English and include a stable error code");
             Check((await a.GetAsync("/api/auth/me")).IsSuccessStatusCode,"Wrong password leaves the valid session signed in");
-            Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword="short"})).StatusCode==HttpStatusCode.BadRequest,"New passwords shorter than 12 characters are rejected");
-            Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=new string('x',129)})).StatusCode==HttpStatusCode.BadRequest,"New passwords longer than 128 characters are rejected");
+            Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword="abcd12345"})).StatusCode==HttpStatusCode.BadRequest,"New passwords shorter than 10 characters are rejected");
+            Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=new string('x',128)+"1"})).StatusCode==HttpStatusCode.BadRequest,"New passwords longer than 128 characters are rejected");
             Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=password})).StatusCode==HttpStatusCode.BadRequest,"Reusing the current password is rejected");
             Check((await Delete(a,"wrong password",owner.Name)).StatusCode==HttpStatusCode.Forbidden,"Wrong current password cannot delete an account");
             Check((await Delete(a,password,other.Name)).StatusCode==HttpStatusCode.BadRequest,"Deletion requires the current account's exact username");
             Check((await store.FindById(owner.Id,default))!.PasswordHash==owner.PasswordHash && (await store.ListSubtitles(owner.Id,default)).Length==1,"Rejected account changes preserve credentials and saved data");
 
             var change=await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=nextPassword});
-            Check(change.StatusCode==HttpStatusCode.NoContent,"Owner can change the password with current credentials");
+            Check(change.StatusCode==HttpStatusCode.NoContent,"Owner can set a 10-character password containing a symbol");
             Check((await a.GetAsync("/api/auth/me")).StatusCode==HttpStatusCode.Unauthorized,"Changing the password signs out the requesting browser");
             Check((await secondSession.PostAsJsonAsync("/api/subtitles",new {draftId=draft})).StatusCode==HttpStatusCode.Unauthorized,"A revoked session cannot save a cached owned draft");
             Check((await secondSession.GetAsync("/api/auth/me")).StatusCode==HttpStatusCode.Unauthorized,"Changing the password revokes other browser sessions");

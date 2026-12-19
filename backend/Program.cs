@@ -173,15 +173,19 @@ app.UseStaticFiles(new StaticFileOptions
             : "no-cache"
 });
 
-// Serve directory guide URLs explicitly; the SPA fallback must not swallow them.
-foreach (var language in new[] { "en", "zh-TW" })
+// Serve the guide before the SPA fallback handles extensionless paths.
+app.MapMethods("/guide/", new[] { "GET", "HEAD" }, (HttpContext ctx) =>
 {
-    var guide = language;
-    app.MapGet($"/guide/{guide}/", () =>
-    {
-        var file = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "guide", guide, "index.html");
-        return File.Exists(file) ? Results.File(file, "text/html; charset=utf-8") : Results.NotFound();
-    });
+    var path = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "guide", "index.html");
+    ctx.Response.Headers.CacheControl = "no-cache";
+    return File.Exists(path) ? Results.File(path, "text/html; charset=utf-8") : Results.NotFound();
+});
+
+// Resolve bookmarks from the two former language-specific guide pages.
+foreach (var oldGuide in new[] { "/guide/en", "/guide/zh-TW" })
+{
+    app.MapMethods(oldGuide, new[] { "GET", "HEAD" }, () => Results.Redirect("/guide/", permanent: true));
+    app.MapMethods(oldGuide + "/index.html", new[] { "GET", "HEAD" }, () => Results.Redirect("/guide/", permanent: true));
 }
 
 app.MapGet("/api/health", () => new { status = "ok", features = new[] { "captions", "timeline", "search" } });
@@ -193,8 +197,7 @@ app.MapGet("/api/ready", async (Store store, CancellationToken ct) =>
 app.MapPost("/api/auth/register", async (Credentials input, Store store, IPasswordHasher<Account> hasher, HttpContext ctx, CancellationToken ct) =>
 {
     var name = ValidateUsername(input.Username);
-    if (string.IsNullOrEmpty(input.Password) || input.Password.Length is < 12 or > 128)
-        throw new AppError(400, "密碼需為 12–128 個字元。");
+    AccountSecurity.ValidateNewPassword(input.Password);
     var user = new Account(Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N") + "@local.invalid", name, "");
     user = user with { PasswordHash = hasher.HashPassword(user, input.Password) };
     await store.Add(user, ct);
@@ -232,8 +235,7 @@ app.MapPost("/api/account/password", async (ChangePasswordRequest input, Store s
 {
     var account = CurrentAccount(ctx);
     VerifyCurrentPassword(account,input.CurrentPassword,hasher);
-    if (string.IsNullOrEmpty(input.NewPassword) || input.NewPassword.Length is < 12 or > 128)
-        throw new AppError(400,"密碼需為 12–128 個字元。","invalid_password_length");
+    AccountSecurity.ValidateNewPassword(input.NewPassword);
     if (hasher.VerifyHashedPassword(account,account.PasswordHash,input.NewPassword) != PasswordVerificationResult.Failed)
         throw new AppError(400,"新密碼不可與目前密碼相同。","password_unchanged");
     if (!await store.ChangePassword(account.Id,account.PasswordHash,hasher.HashPassword(account,input.NewPassword),ct))

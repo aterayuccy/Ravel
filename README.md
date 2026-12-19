@@ -1,8 +1,8 @@
-# DownTube｜YouTube 字幕閱讀器
+# Ravel｜YouTube 字幕閱讀器
 
-[線上體驗](https://downtube.alwaysdata.net/) · [使用說明](https://downtube.alwaysdata.net/guide/zh-TW/) · [自動化測試](https://github.com/aterayuccy/DownTube/actions/workflows/verify.yml)
+[線上體驗](https://ravel.alwaysdata.net/) · [使用說明](https://ravel.alwaysdata.net/guide/) · [自動化測試](https://github.com/aterayuccy/Ravel/actions/workflows/verify.yml)
 
-DownTube 讓使用者透過字幕搜尋 YouTube 影片中的特定片段。輸入關鍵字後，點選符合的字幕時間戳，即可在 YouTube 從該處播放。
+Ravel 讓使用者透過字幕搜尋 YouTube 影片中的特定片段。輸入關鍵字後，點選符合的字幕時間戳，即可在 YouTube 從該處播放。
 
 免登入即可一次加入最多 **10 部影片**，逐部閱讀、複製全文，或匯出 **TXT、SRT、JSON、CSV**。登入後可儲存字幕，依課程或主題分類。
 
@@ -29,8 +29,8 @@ DownTube 讓使用者透過字幕搜尋 YouTube 影片中的特定片段。輸�
 安裝 Docker Compose，在 PowerShell 執行以下指令。
 
 ```powershell
-git clone https://github.com/aterayuccy/DownTube.git
-cd DownTube
+git clone https://github.com/aterayuccy/Ravel.git
+cd Ravel
 Copy-Item .env.example .env
 ```
 

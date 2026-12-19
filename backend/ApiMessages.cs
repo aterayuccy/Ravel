@@ -9,7 +9,7 @@ public static class ApiMessages
         ["資料庫暫時無法連線，請稍後再試。"] = "The database is temporarily unavailable. Please try again later.",
         ["提交內容格式不正確或過大。"] = "The submitted data is invalid or too large.",
         ["處理失敗，請稍後重試。"] = "The request could not be completed. Please try again later.",
-        ["密碼需為 12–128 個字元。"] = "Your password must be 12–128 characters long.",
+        [AccountSecurity.PasswordRequirements] = "Use 10–128 characters with at least one English letter and one digit.",
         ["請輸入有效密碼。"] = "Please enter a valid password.",
         ["使用者名稱或密碼不正確。"] = "The username or password is incorrect.",
         ["請選擇原始字幕語言。"] = "Please select an available subtitle language.",

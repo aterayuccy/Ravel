@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://downtube.alwaysdata.net/sitemap.xml
+Sitemap: https://ravel.alwaysdata.net/sitemap.xml

@@ -5,10 +5,10 @@ import { usePreferences } from './preferences.jsx';
 
 export default function SiteHeader({onHome, homeDisabled = false, ...menuProps}) {
   const {t} = usePreferences();
-  const label = t('DownTube home', 'Youtube 字幕閱讀器首頁');
+  const label = t('Ravel home', 'Ravel 首頁');
   const logo = <>
     <span className="brand-icon"><BookOpen size={23} aria-hidden="true"/></span>
-    <strong>{t('DownTube', 'Youtube 字幕閱讀器')}</strong>
+    <strong>Ravel</strong>
   </>;
 
   return <header className="topbar">

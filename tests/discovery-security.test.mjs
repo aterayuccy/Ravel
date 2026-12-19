@@ -1,26 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const base='https://downtube.alwaysdata.net';
-test('The public homepage exposes DownTube as its search and sharing title', async () => {
+const base='https://ravel.alwaysdata.net';
+test('The public homepage exposes Ravel as its search and sharing title', async () => {
   const html = await readFile(new URL('../frontend/index.html', import.meta.url), 'utf8');
-  assert.match(html, /<title>DownTube<\/title>/);
+  assert.match(html, /<title>Ravel<\/title>/);
   for (const property of ['og:title', 'og:site_name']) {
     const tag = html.match(new RegExp('<meta\\b[^>]*property="' + property + '"[^>]*>'))?.[0];
     assert.ok(tag, property);
-    assert.match(tag, /content="DownTube"/);
+    assert.match(tag, /content="Ravel"/);
   }
 });
 
-test('Both public guides introduce guest and account access, then the six reader features', async () => {
+test('One public guide offers the same six features in both interface languages', async () => {
   const xml = await readFile(new URL('../frontend/public/sitemap.xml', import.meta.url), 'utf8');
-  const paths = ['/', '/guide/en/', '/guide/zh-TW/'];
+  const paths = ['/', '/guide/'];
   assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]), paths.map(path => base + path));
 
   const languages = [
     {
       lang: 'en',
-      brand: 'DownTube',
+      brand: 'Ravel',
       heading: 'How it works',
       guestAccess: [/free/i, /without an account|no account|without signing in|no sign[ -]?in/i],
       memberAccess: [/sign[ -]?in|log[ -]?in/i, /save/i, /organiz|categor/i],
@@ -28,7 +28,7 @@ test('Both public guides introduce guest and account access, then the six reader
     },
     {
       lang: 'zh-TW',
-      brand: 'Youtube 字幕閱讀器',
+      brand: 'Ravel',
       heading: '使用說明',
       guestAccess: [/免費/, /免登入/],
       memberAccess: [/登入/, /收藏/, /分類/],
@@ -37,10 +37,11 @@ test('Both public guides introduce guest and account access, then the six reader
   ];
 
   for (const {lang, brand, heading, guestAccess, memberAccess, features} of languages) {
-    const html = await readFile(new URL(`../frontend/guide/${lang}/index.html`, import.meta.url), 'utf8');
-    assert.ok(html.includes(`<html lang="${lang}">`));
-    assert.ok(html.includes(`${base}/guide/${lang}/`));
-    assert.ok(html.includes('hreflang="en"') && html.includes('hreflang="zh-Hant"'));
+    const guide = await readFile(new URL('../frontend/guide/index.html',import.meta.url), 'utf8');
+    assert.match(guide, /<title>Ravel<\/title>/);
+    assert.ok(guide.includes(base+'/guide/'));
+    assert.doesNotMatch(guide, /hreflang|\/guide\/(en|zh-TW)\//);
+    const html = guide.replace(/<span lang="([^"]+)">([^<]+)<\/span>/g, (_,code,text)=>code===lang ? text : '');
     const headerScript = html.match(/<script\b[^>]*\bsrc="\/guide-header\.jsx"[^>]*>/)?.[0];
     assert.match(headerScript ?? '', /\btype="module"/);
 
@@ -70,7 +71,10 @@ test('Both public guides introduce guest and account access, then the six reader
 const local=process.env.SECURITY_BASE_URL;
 test('HTTP boundary: noindex, real 404, CSRF, protected data and cookie/IP-spoof-resistant quota',{skip:!local},async()=>{
  const url=new URL(local);assert.ok(['127.0.0.1','localhost','[::1]'].includes(url.hostname));
- for(const path of ['/guide/en/','/guide/zh-TW/']) {const guide=await fetch(local+path);assert.equal(guide.status,200);assert.match(await guide.text(),/<h1\b[^>]*>/);}
+ const guide=await fetch(local+'/guide/');assert.equal(guide.status,200);assert.match(await guide.text(),/<h1\b[^>]*>/);
+ for(const path of ['/guide/en/','/guide/zh-TW/','/guide/en/index.html','/guide/zh-TW']) {
+   const redirect=await fetch(local+path,{redirect:'manual'});assert.equal(redirect.status,301,path);assert.equal(redirect.headers.get('location'),'/guide/');
+ }
  let r=await fetch(local+'/favorites');assert.equal(r.status,200);assert.match(r.headers.get('x-robots-tag'),/noindex/);assert.match(await r.text(),/name="robots" content="noindex, nofollow"/);
  for(const path of ['/videos/dQw4w9WgXcQ','/api/health']) {r=await fetch(local+path);assert.match(r.headers.get('x-robots-tag'),/noindex/);}
  for(const path of ['/missing-path','/assets/missing.js','/.env','/backend/appsettings.Development.json','/videos/bad-id','/api/no-such-route']){r=await fetch(local+path);assert.equal(r.status,404,path);}

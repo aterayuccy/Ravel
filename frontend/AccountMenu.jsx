@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, FolderOpen, KeyRound, Languages, LogIn, LogOut, Menu, Palette, ShieldCheck, Trash2, UserRound, X } from 'lucide-react';
+import { ChevronRight, FolderOpen, KeyRound, Languages, LogIn, LogOut, Menu, Palette, Trash2, UserRound } from 'lucide-react';
+import { AccountModal, NewPasswordInput } from './AccountModal.jsx';
 import { api } from './client.js';
 import { usePreferences } from './preferences.jsx';
 import { localizeMessage } from './preferences.js';
@@ -52,7 +53,7 @@ export default function AccountMenu({user,disabled=false,onLogin,onLibrary,onUse
 
 function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
   const {locale,t}=usePreferences();
-  const dialog=useRef(null), firstField=useRef(null), mounted=useRef(true);
+  const mounted=useRef(true);
   const [mode,setMode]=useState('overview'), [busy,setBusy]=useState(false);
   const [currentPassword,setCurrentPassword]=useState(''), [newPassword,setNewPassword]=useState(''), [repeatPassword,setRepeatPassword]=useState(''), [confirmUsername,setConfirmUsername]=useState('');
   const [error,setError]=useState(''), [validation,setValidation]=useState('');
@@ -60,11 +61,8 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
   const username=user.name || user.username;
   useEffect(()=>{
     mounted.current=true;
-    const active=document.activeElement;
-    dialog.current.showModal();
-    return ()=>{mounted.current=false;if(active?.isConnected) active.focus();};
+    return ()=>{mounted.current=false;};
   },[]);
-  useEffect(()=>{firstField.current?.focus();},[mode]);
   function changeMode(value) {
     setMode(value);setNewUsername('');setError('');setValidation('');setCurrentPassword('');setNewPassword('');setRepeatPassword('');setConfirmUsername('');
   }
@@ -85,24 +83,43 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
     finally {if(mounted.current) setBusy(false);}
   }
   const title=mode==='username' ? t('Change username','修改使用者名稱') : mode==='password' ? t('Change password','修改密碼') : mode==='delete' ? t('Delete account','刪除帳號') : t('Account management','帳號管理');
-  return <dialog className="account-dialog" ref={dialog} aria-labelledby="account-dialog-title" onCancel={event=>{event.preventDefault();if(!busy) onClose();}}>
-    <button className="icon-button close" disabled={busy} aria-label={t('Close account management','關閉帳號管理')} onClick={onClose}><X size={19}/></button>
-    {mode!=='overview' && <button className="account-back" disabled={busy} onClick={()=>changeMode('overview')}><ArrowLeft size={16}/>{t('Back','返回')}</button>}
-    <h2 id="account-dialog-title">{title}</h2>
-    <div className="account-identity"><span className="avatar" aria-hidden="true">{Array.from(username)[0]?.toLocaleUpperCase()}</span><div><strong>{username}</strong></div></div>
+  return <AccountModal title={title} mode={mode} busy={busy} onClose={onClose}>
+    <div className="account-identity">
+      <span className="avatar" aria-hidden="true">{Array.from(username)[0]?.toLocaleUpperCase()}</span>
+      <strong>{username}</strong>
+    </div>
     {mode==='overview' ? <div className="account-management-actions">
       <button className="account-management-action" onClick={()=>changeMode('username')}><UserRound size={19}/><span>{t('Change username','修改使用者名稱')}</span><ChevronRight size={17}/></button>
-      <button ref={firstField} className="account-management-action" onClick={()=>changeMode('password')}><KeyRound size={19}/><span>{t('Change password','修改密碼')}</span><ChevronRight size={17}/></button>
+      <button className="account-management-action" onClick={()=>changeMode('password')}><KeyRound size={19}/><span>{t('Change password','修改密碼')}</span><ChevronRight size={17}/></button>
       <button className="account-management-action account-delete-action" onClick={()=>changeMode('delete')}><Trash2 size={19}/><span>{t('Delete account','刪除帳號')}</span><ChevronRight size={17}/></button>
     </div> : <form onSubmit={submit}>
-      {mode==='username' ? <p>{t('Your username is used to sign in. Choose a unique name.','使用者名稱用於登入，請選擇尚未被使用的名稱。')}</p> : mode==='password' ? <p className="account-form-note"><ShieldCheck size={17}/><span>{t('Changing your password signs you out on all devices. Sign in again with your new password.','修改密碼後，所有裝置都會登出，請使用新密碼重新登入。')}</span></p> : <p className="account-delete-warning">{t('This permanently deletes your account, saved subtitles and categories. This cannot be undone.','這將永久刪除你的帳號、已收藏字幕與分類，刪除後無法復原。')}</p>}
-      <label>{t('Current password','目前密碼')}<input ref={firstField} type="password" required maxLength={128} autoComplete="current-password" disabled={busy} value={currentPassword} onChange={event=>setCurrentPassword(event.target.value)}/></label>
-      {mode==='username' ? <label>{t('New username','新使用者名稱')}<input required maxLength={60} autoComplete="username" disabled={busy} value={newUsername} onChange={e=>setNewUsername(e.target.value)}/></label> : mode==='password' ? <>
-        <label>{t('New password','新密碼')}<input type="password" required minLength={12} maxLength={128} autoComplete="new-password" disabled={busy} value={newPassword} onChange={event=>setNewPassword(event.target.value)} placeholder={t('12–128 characters','12–128 個字元')}/></label>
-        <label>{t('Confirm new password','再次輸入新密碼')}<input type="password" required minLength={12} maxLength={128} autoComplete="new-password" disabled={busy} value={repeatPassword} onChange={event=>setRepeatPassword(event.target.value)}/></label>
-      </> : <label>{t('Type your username to confirm','輸入使用者名稱以確認')}<input required maxLength={60} autoComplete="off" spellCheck={false} disabled={busy} value={confirmUsername} onChange={event=>setConfirmUsername(event.target.value)} placeholder={username}/></label>}
+      {mode==='delete' && <p className="account-delete-warning">{t('This permanently deletes your account, saved subtitles and categories. This cannot be undone.','這將永久刪除你的帳號、已收藏字幕與分類，刪除後無法復原。')}</p>}
+      <label>{t('Current password','目前密碼')}
+        <input type="password" required maxLength={128} autoComplete="current-password"
+          disabled={busy} value={currentPassword} onChange={event=>setCurrentPassword(event.target.value)}/>
+      </label>
+      {mode==='username' ? <label>{t('New username','新使用者名稱')}
+        <input required maxLength={60} autoComplete="username" autoCapitalize="none" spellCheck={false}
+          disabled={busy} value={newUsername} onChange={event=>setNewUsername(event.target.value)}/>
+      </label> : mode==='password' ? <>
+        <label>{t('New password','新密碼')}
+          <NewPasswordInput value={newPassword} onChange={setNewPassword} disabled={busy}/>
+        </label>
+        <label>{t('Confirm new password','再次輸入新密碼')}
+          <input type="password" required minLength={10} maxLength={128} autoComplete="new-password"
+            disabled={busy} value={repeatPassword} onChange={event=>setRepeatPassword(event.target.value)}/>
+        </label>
+      </> : <label>{t('Type your username to confirm','輸入使用者名稱以確認')}
+        <input required maxLength={60} autoComplete="off" spellCheck={false} disabled={busy}
+          value={confirmUsername} onChange={event=>setConfirmUsername(event.target.value)} placeholder={username}/>
+      </label>}
       {(error || validation) && <p className="error" role="alert">{validation==='mismatch' ? t('The new passwords do not match.','兩次輸入的新密碼不一致。') : validation==='username' ? t('Enter your username exactly as shown.','請輸入與上方相同的使用者名稱。') : localizeMessage(error,locale)}</p>}
-      <div className="dialog-actions"><button type="button" className="outline" disabled={busy} onClick={()=>changeMode('overview')}>{t('Cancel','取消')}</button><button type="submit" className={mode==='delete' ? 'danger' : 'primary'} disabled={busy || (mode==='delete' && confirmUsername!==username)}>{busy ? t('Working…','處理中…') : mode==='delete' ? t('Delete my account','永久刪除我的帳號') : mode==='username' ? t('Update username','更新使用者名稱') : t('Update password','更新密碼')}</button></div>
+      <div className="dialog-actions">
+        <button type="button" className="outline" disabled={busy} onClick={()=>changeMode('overview')}>{t('Cancel','取消')}</button>
+        <button type="submit" className={mode==='delete' ? 'danger' : 'primary'} disabled={busy || (mode==='delete' && confirmUsername!==username)}>
+          {busy ? t('Working…','處理中…') : mode==='delete' ? t('Delete my account','永久刪除我的帳號') : t('Update','更新')}
+        </button>
+      </div>
     </form>}
-  </dialog>;
+  </AccountModal>;
 }

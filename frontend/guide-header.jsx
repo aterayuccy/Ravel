@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import AuthDialog from './AuthDialog.jsx';
 import SiteHeader from './SiteHeader.jsx';
 import { api } from './client.js';
-import { getTheme, localizeMessage, savePreference } from './preferences.js';
+import { getLocale, getTheme, localizeMessage } from './preferences.js';
 import { PreferencesProvider, usePreferences } from './preferences.jsx';
 import './site.css';
 
@@ -62,17 +62,11 @@ function GuideHeader() {
   </>;
 }
 
-const pageLocale = savePreference('locale', document.documentElement.lang);
+document.documentElement.lang = getLocale();
 document.documentElement.dataset.theme = getTheme();
 window.addEventListener('pageshow', event => {
-  // A restored guide must use its own URL language and the current account.
   if (event.persisted) window.location.reload();
 });
-function openLocalizedGuide(locale) {
-  if (locale !== pageLocale) {
-    window.location.assign('/guide/' + locale + '/' + window.location.search + window.location.hash);
-  }
-}
 createRoot(document.getElementById('guide-header')).render(
-  <PreferencesProvider onLocaleChange={openLocalizedGuide}><GuideHeader/></PreferencesProvider>
+  <PreferencesProvider><GuideHeader/></PreferencesProvider>
 );

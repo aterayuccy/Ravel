@@ -17,6 +17,12 @@ void Rejected(Action action, string name)
     try { action(); } catch (AppError e) when (e.Status == 400) { Check(true, name); return; }
     throw new Exception("FAIL: " + name);
 }
+foreach (var invalid in new string?[] { null, "", "abcd12345", "abcdefghij", "1234567890", "123456789!", "abcdefghi０", "中文12345678", new string('x',128)+"1" })
+    Rejected(() => AccountSecurity.ValidateNewPassword(invalid), "Reject a new password outside the length or letter/digit rules");
+AccountSecurity.ValidateNewPassword("abcdefghI1");
+AccountSecurity.ValidateNewPassword("中文#A123456");
+AccountSecurity.ValidateNewPassword(new string('x',127)+"1");
+Check(true, "New passwords accept 10–128 characters with optional symbols and Unicode");
 foreach (var url in new[] { "https://youtube.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ?t=10", "https://www.youtube.com/shorts/dQw4w9WgXcQ" })
     Check(VideoService.ParseId(url) == "dQw4w9WgXcQ", "Accept known YouTube URL form: " + url);
 foreach (var url in new[] { "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ", "http://127.0.0.1/private", "https://youtube.com@evil.test/watch?v=dQw4w9WgXcQ", "https://youtube.com:444/watch?v=dQw4w9WgXcQ", "https://youtu.be/invalid", "file:///etc/passwd" })
