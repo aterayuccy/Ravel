@@ -51,10 +51,13 @@ test('Both languages use Ravel and only registration enforces the new password r
   for (const [lang,login,register] of [['zh-TW','登入','註冊'],['en','Sign in','Sign up']]) {
     savePreference('locale',lang);
     assert.ok(renderComponent(SiteHeader,{}).includes('<strong>Ravel</strong>'));
-    for(const [mode,title] of [['login',login],['register',register]]) {
+    const initial=renderComponent(AuthDialog,{});
+    assert.ok(initial.includes('<h2 id="auth-title">'+login+'</h2>'));
+    for(const [mode,title,other] of [['login',login,register],['register',register,login]]) {
       const html=renderComponent(AuthDialog,{mode});
       assert.ok(html.includes('<dialog class="account-dialog"'));
       assert.ok(html.includes('<h2 id="auth-title">'+title+'</h2>'));
+      assert.ok(html.includes('</form><button type="button" class="auth-switch">'+other+'</button>'));
       const password=html.match(/<input type="password"[^>]*>/)[0];
       if(mode==='login') assert.doesNotMatch(password,/pattern=|minlength=/i);
       else {

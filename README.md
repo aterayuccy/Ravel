@@ -1,10 +1,10 @@
-# Ravel｜YouTube 字幕閱讀器
+# Ravel｜YouTube 字幕讀取與下載工具
 
 [線上體驗](https://ravel.alwaysdata.net/) · [使用說明](https://ravel.alwaysdata.net/guide/) · [自動化測試](https://github.com/aterayuccy/Ravel/actions/workflows/verify.yml)
 
-Ravel 讓使用者透過字幕搜尋 YouTube 影片中的特定片段。輸入關鍵字後，點選符合的字幕時間戳，即可在 YouTube 從該處播放。
+貼上 YouTube 影片網址，即可免登入讀取字幕、複製全文，或下載 **TXT、SRT、JSON、CSV** 檔案。一次最多可加入 **10 部影片**。
 
-免登入即可一次加入最多 **10 部影片**，逐部閱讀、複製全文，或匯出 **TXT、SRT、JSON、CSV**。登入後可儲存字幕，依課程或主題分類。
+輸入關鍵字搜尋字幕，點選時間戳就能在 YouTube 從對應片段播放。登入後可收藏字幕，依課程或主題分類。
 
 ## 技術架構
 

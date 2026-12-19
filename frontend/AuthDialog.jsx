@@ -4,7 +4,7 @@ import { api } from './client.js';
 import { usePreferences } from './preferences.jsx';
 import { localizeMessage } from './preferences.js';
 
-export default function AuthDialog({mode,setMode,onClose,onSuccess}) {
+export default function AuthDialog({mode='login',setMode,onClose,onSuccess}) {
   const {t,locale}=usePreferences();
   const [username,setUsername]=useState(''), [password,setPassword]=useState('');
   const [error,setError]=useState(''), [busy,setBusy]=useState(false);
@@ -42,7 +42,7 @@ export default function AuthDialog({mode,setMode,onClose,onSuccess}) {
         {error && <p className="error" role="alert">{localizeMessage(error,locale)}</p>}
         <button type="submit" className="primary" disabled={busy}>{busy ? t('Working…','處理中…') : title}</button>
       </form>
-      <button type="button" className="text-button" disabled={busy} onClick={toggleMode}>
+      <button type="button" className="auth-switch" disabled={busy} onClick={toggleMode}>
         {registering ? t('Sign in','登入') : t('Sign up','註冊')}
       </button>
     </div>

@@ -40,7 +40,7 @@ export default function AccountMenu({user,disabled=false,onLogin,onLibrary,onUse
       {user ? <><span className="avatar" aria-hidden="true">{Array.from(username)[0]?.toLocaleUpperCase()}</span></> : <Menu size={24}/>}
     </button>
     {open && <div className="account-menu-panel" id={panelId} ref={panel} role="dialog" aria-label={t('Account menu','帳號選單')} onKeyDown={keyboard}>
-      {!user && <button className="account-menu-row account-menu-action" onClick={()=>{closeMenu();onLogin();}}><LogIn size={18}/><span>{t('Sign up / Sign in','註冊 / 登入')}</span><ChevronRight size={16}/></button>}
+      {!user && <button className="account-menu-row account-menu-action" onClick={()=>{closeMenu();onLogin();}}><LogIn size={18}/><span>{t('Sign in','登入')}</span><ChevronRight size={16}/></button>}
       {user && <button className="account-menu-row account-menu-action" onClick={()=>{closeMenu();onLibrary();}}><FolderOpen size={18}/><span>{t('My library','我的收藏')}</span><ChevronRight size={16}/></button>}
       {user && <button className="account-menu-row account-menu-action" onClick={()=>{closeMenu();setManaging(true);}}><UserRound size={18}/><span>{t('Account management','帳號管理')}</span><ChevronRight size={16}/></button>}
       <label className="account-menu-row account-menu-setting"><Languages size={18}/><span>{t('Language','語言選擇')}</span><select aria-label={t('Interface language','介面語言')} value={locale} onChange={event=>setLocale(event.target.value)}><option value="en">English</option><option value="zh-TW">繁體中文</option></select></label>
