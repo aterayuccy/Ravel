@@ -82,6 +82,7 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
     } catch(cause) {if(mounted.current) {if(cause.status===401) onSessionEnded('sessionExpired'); else setError(cause.message);}}
     finally {if(mounted.current) setBusy(false);}
   }
+  const deleteLabel=t('Delete','刪除');
   const title=mode==='username' ? t('Change username','修改使用者名稱') : mode==='password' ? t('Change password','修改密碼') : mode==='delete' ? t('Delete account','刪除帳號') : t('Account management','帳號管理');
   return <AccountModal title={title} mode={mode} busy={busy} onClose={onClose}>
     <div className="account-identity">
@@ -91,7 +92,7 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
     {mode==='overview' ? <div className="account-management-actions">
       <button className="account-management-action" onClick={()=>changeMode('username')}><UserRound size={19}/><span>{t('Change username','修改使用者名稱')}</span><ChevronRight size={17}/></button>
       <button className="account-management-action" onClick={()=>changeMode('password')}><KeyRound size={19}/><span>{t('Change password','修改密碼')}</span><ChevronRight size={17}/></button>
-      <button className="account-management-action account-delete-action" onClick={()=>changeMode('delete')}><Trash2 size={19}/><span>{t('Delete account','刪除帳號')}</span><ChevronRight size={17}/></button>
+      <button className="account-management-action account-delete-action" aria-label={t('Delete account','刪除帳號')} onClick={()=>changeMode('delete')}><Trash2 size={19}/><span>{deleteLabel}</span><ChevronRight size={17}/></button>
     </div> : <form onSubmit={submit}>
       {mode==='delete' && <p className="account-delete-warning">{t('This permanently deletes your account, saved subtitles and categories. This cannot be undone.','這將永久刪除你的帳號、已收藏字幕與分類，刪除後無法復原。')}</p>}
       <label>{t('Current password','目前密碼')}
@@ -117,7 +118,7 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
       <div className="dialog-actions">
         <button type="button" className="outline" disabled={busy} onClick={()=>changeMode('overview')}>{t('Cancel','取消')}</button>
         <button type="submit" className={mode==='delete' ? 'danger' : 'primary'} disabled={busy || (mode==='delete' && confirmUsername!==username)}>
-          {busy ? t('Working…','處理中…') : mode==='delete' ? t('Delete my account','永久刪除我的帳號') : t('Update','更新')}
+          {busy ? t('Working…','處理中…') : mode==='delete' ? deleteLabel : t('Update','更新')}
         </button>
       </div>
     </form>}
