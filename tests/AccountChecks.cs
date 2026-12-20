@@ -28,9 +28,9 @@ static class AccountChecks
             using var response = await client.PostAsJsonAsync("/api/auth/login",new Credentials(account.Name,password));
             response.EnsureSuccessStatusCode();
         }
-        async Task<HttpResponseMessage> Delete(HttpClient client,string password,string username)
+        async Task<HttpResponseMessage> Delete(HttpClient client,string password)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Delete,"/api/account") {Content=JsonContent.Create(new {currentPassword=password,confirmUsername=username})};
+            using var request = new HttpRequestMessage(HttpMethod.Delete,"/api/account") {Content=JsonContent.Create(new {currentPassword=password})};
             return await client.SendAsync(request);
         }
         try
@@ -64,7 +64,7 @@ static class AccountChecks
             var me=await a.GetFromJsonAsync<JsonElement>("/api/auth/me");
             Check(me.GetProperty("id").GetString()==owner.Id && !me.TryGetProperty("passwordHash",out _),"Sign-in exposes identity but not credentials");
             Check((await guest.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=nextPassword})).StatusCode==HttpStatusCode.Unauthorized,"Guests cannot change an account password");
-            Check((await Delete(guest,password,owner.Name)).StatusCode==HttpStatusCode.Unauthorized,"Guests cannot delete an account");
+            Check((await Delete(guest,password)).StatusCode==HttpStatusCode.Unauthorized,"Guests cannot delete an account");
 
             var fixture=new SavedSubtitle(Guid.NewGuid().ToString("N"),"F7WEN5wOGZs","Account lifecycle fixture","en",[new(1,2,"Private fixture")],DateTime.UtcNow);
             var savedId=await store.SaveSubtitle(owner.Id,fixture,default);
@@ -84,7 +84,7 @@ static class AccountChecks
             var csrfBody=await csrf.Content.ReadFromJsonAsync<JsonElement>();
             Check(csrfBody.GetProperty("error").GetString()==csrfBody.GetProperty("errorZh").GetString() &&
                 csrfBody.GetProperty("errorEn").GetString()=="Please submit this request through the website.","API errors return both translations and respect Chinese selection");
-            Check((await Delete(a,password,owner.Name)).StatusCode==HttpStatusCode.Forbidden,"Account deletion requires the CSRF request header");
+            Check((await Delete(a,password)).StatusCode==HttpStatusCode.Forbidden,"Account deletion requires the CSRF request header");
             a.DefaultRequestHeaders.Remove("Accept-Language");a.DefaultRequestHeaders.Add("X-Caption-Request","1");
 
             var wrong=await a.PostAsJsonAsync("/api/account/password",new {currentPassword="wrong password",newPassword=nextPassword});
@@ -95,8 +95,8 @@ static class AccountChecks
             Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword="abcd12345"})).StatusCode==HttpStatusCode.BadRequest,"New passwords shorter than 10 characters are rejected");
             Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=new string('x',128)+"1"})).StatusCode==HttpStatusCode.BadRequest,"New passwords longer than 128 characters are rejected");
             Check((await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=password})).StatusCode==HttpStatusCode.BadRequest,"Reusing the current password is rejected");
-            Check((await Delete(a,"wrong password",owner.Name)).StatusCode==HttpStatusCode.Forbidden,"Wrong current password cannot delete an account");
-            Check((await Delete(a,password,other.Name)).StatusCode==HttpStatusCode.BadRequest,"Deletion requires the current account's exact username");
+            Check((await Delete(a,"wrong password")).StatusCode==HttpStatusCode.Forbidden,"Wrong current password cannot delete an account");
+            Check((await Delete(a,"")).StatusCode==HttpStatusCode.Forbidden,"An empty password cannot delete an account");
             Check((await store.FindById(owner.Id,default))!.PasswordHash==owner.PasswordHash && (await store.ListSubtitles(owner.Id,default)).Length==1,"Rejected account changes preserve credentials and saved data");
 
             var change=await a.PostAsJsonAsync("/api/account/password",new {currentPassword=password,newPassword=nextPassword});
@@ -112,8 +112,8 @@ static class AccountChecks
             await Login(a,owner,nextPassword);await Login(secondSession,owner,nextPassword);
             Check((await a.GetAsync("/api/subtitles/"+savedId)).IsSuccessStatusCode,"The new password signs in and preserves the owner's collection");
 
-            Check((await Delete(a,nextPassword,owner.Name.ToUpperInvariant())).StatusCode==HttpStatusCode.BadRequest,"Deletion confirmation matches username case exactly");
-            Check((await Delete(a,nextPassword,owner.Name)).StatusCode==HttpStatusCode.NoContent,"Owner can delete the account after password and username confirmation");
+            Check((await Delete(a,password)).StatusCode==HttpStatusCode.Forbidden,"Previous password cannot delete the account after a password change");
+            Check((await Delete(a,nextPassword)).StatusCode==HttpStatusCode.NoContent,"Owner can delete the account with the current password alone");
             Check(await store.FindById(owner.Id,default) is null && (await store.ListSubtitles(owner.Id,default)).Length==0 && (await store.ListCategories(owner.Id,default)).Length==0,"Account deletion cascades to owned subtitles and categories");
             Check((await a.GetAsync("/api/auth/me")).StatusCode==HttpStatusCode.Unauthorized && (await secondSession.GetAsync("/api/auth/me")).StatusCode==HttpStatusCode.Unauthorized,"Deleted accounts lose all existing browser sessions");
             Check((await secondSession.PostAsJsonAsync("/api/subtitles",new {draftId=draft})).StatusCode==HttpStatusCode.Unauthorized,"A deleted account cannot restore its cached subtitle draft");

@@ -248,8 +248,6 @@ app.MapDelete("/api/account", async ([FromBody] DeleteAccountRequest input, Stor
 {
     var account = CurrentAccount(ctx);
     VerifyCurrentPassword(account,input.CurrentPassword,hasher);
-    if (!string.Equals(input.ConfirmUsername,account.Name,StringComparison.Ordinal))
-        throw new AppError(400,"請輸入完整使用者名稱以確認刪除帳號。","account_confirmation_required");
     if (!await store.DeleteAccount(account.Id,account.PasswordHash,ct))
         throw new AppError(409,"帳號驗證已變更，請重新登入後再試。","credentials_changed");
     await ctx.SignOutAsync();

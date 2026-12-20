@@ -55,8 +55,8 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
   const {locale,t}=usePreferences();
   const mounted=useRef(true);
   const [mode,setMode]=useState('overview'), [busy,setBusy]=useState(false);
-  const [currentPassword,setCurrentPassword]=useState(''), [newPassword,setNewPassword]=useState(''), [repeatPassword,setRepeatPassword]=useState(''), [confirmUsername,setConfirmUsername]=useState('');
-  const [error,setError]=useState(''), [validation,setValidation]=useState('');
+  const [currentPassword,setCurrentPassword]=useState(''), [newPassword,setNewPassword]=useState(''), [repeatPassword,setRepeatPassword]=useState('');
+  const [error,setError]=useState(''), [passwordMismatch,setPasswordMismatch]=useState(false);
   const [newUsername,setNewUsername]=useState('');
   const username=user.name || user.username;
   useEffect(()=>{
@@ -64,19 +64,19 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
     return ()=>{mounted.current=false;};
   },[]);
   function changeMode(value) {
-    setMode(value);setNewUsername('');setError('');setValidation('');setCurrentPassword('');setNewPassword('');setRepeatPassword('');setConfirmUsername('');
+    setMode(value);setNewUsername('');setError('');setPasswordMismatch(false);setCurrentPassword('');setNewPassword('');setRepeatPassword('');
   }
   async function submit(event) {
     event.preventDefault();
     if(busy) return;
-    setError('');setValidation('');
-    if(mode==='password' && newPassword!==repeatPassword) {setValidation('mismatch');return;}
-    if(mode==='delete' && confirmUsername!==username) {setValidation('username');return;}
+    setError('');setPasswordMismatch(false);
+    if(mode==='password' && newPassword!==repeatPassword) {setPasswordMismatch(true);return;}
     setBusy(true);
     try {
       if(mode==='username') {onUserUpdated(await api('/account/username',{username:newUsername,currentPassword},'POST'));changeMode('overview');return;}
       if(mode==='password') await api('/account/password',{currentPassword,newPassword},'POST');
-      else await api('/account',{currentPassword,confirmUsername},'DELETE');
+      else if(mode==='delete') await api('/account',{currentPassword},'DELETE');
+      else return;
       setCurrentPassword('');setNewPassword('');setRepeatPassword('');
       onSessionEnded(mode==='password' ? 'passwordChanged' : 'accountDeleted');
     } catch(cause) {if(mounted.current) {if(cause.status===401) onSessionEnded('sessionExpired'); else setError(cause.message);}}
@@ -99,10 +99,11 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
         <input type="password" required maxLength={128} autoComplete="current-password"
           disabled={busy} value={currentPassword} onChange={event=>setCurrentPassword(event.target.value)}/>
       </label>
-      {mode==='username' ? <label>{t('New username','新使用者名稱')}
+      {mode==='username' && <label>{t('New username','新使用者名稱')}
         <input required maxLength={60} autoComplete="username" autoCapitalize="none" spellCheck={false}
           disabled={busy} value={newUsername} onChange={event=>setNewUsername(event.target.value)}/>
-      </label> : mode==='password' ? <>
+      </label>}
+      {mode==='password' && <>
         <label>{t('New password','新密碼')}
           <NewPasswordInput value={newPassword} onChange={setNewPassword} disabled={busy}/>
         </label>
@@ -110,14 +111,11 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
           <input type="password" required minLength={10} maxLength={128} autoComplete="new-password"
             disabled={busy} value={repeatPassword} onChange={event=>setRepeatPassword(event.target.value)}/>
         </label>
-      </> : <label>{t('Type your username to confirm','輸入使用者名稱以確認')}
-        <input required maxLength={60} autoComplete="off" spellCheck={false} disabled={busy}
-          value={confirmUsername} onChange={event=>setConfirmUsername(event.target.value)} placeholder={username}/>
-      </label>}
-      {(error || validation) && <p className="error" role="alert">{validation==='mismatch' ? t('The new passwords do not match.','兩次輸入的新密碼不一致。') : validation==='username' ? t('Enter your username exactly as shown.','請輸入與上方相同的使用者名稱。') : localizeMessage(error,locale)}</p>}
+      </>}
+      {(error || passwordMismatch) && <p className="error" role="alert">{passwordMismatch ? t('The new passwords do not match.','兩次輸入的新密碼不一致。') : localizeMessage(error,locale)}</p>}
       <div className="dialog-actions">
         <button type="button" className="outline" disabled={busy} onClick={()=>changeMode('overview')}>{t('Cancel','取消')}</button>
-        <button type="submit" className={mode==='delete' ? 'danger' : 'primary'} disabled={busy || (mode==='delete' && confirmUsername!==username)}>
+        <button type="submit" className={mode==='delete' ? 'danger' : 'primary'} disabled={busy || (mode==='delete' && !currentPassword)}>
           {busy ? t('Working…','處理中…') : mode==='delete' ? deleteLabel : t('Update','更新')}
         </button>
       </div>

@@ -34,7 +34,6 @@ public static class ApiMessages
         ["網站未能讀取 YouTube 影片或字幕。請稍後再試；若持續失敗，請回報影片網址。"] = "The site could not read this YouTube video or its subtitles. Please try again later. If the problem continues, report the video URL.",
         ["目前密碼不正確。"] = "Your current password is incorrect.",
         ["新密碼不可與目前密碼相同。"] = "Your new password must be different from your current password.",
-        ["請輸入完整使用者名稱以確認刪除帳號。"] = "Enter your exact username to confirm account deletion.",
         ["帳號驗證已變更，請重新登入後再試。"] = "Your account credentials have changed. Please sign in again.",
         ["登入已失效，請重新登入。"] = "Your session has expired. Please sign in again.",
         ["你沒有權限執行此操作。"] = "You do not have permission to perform this action."
