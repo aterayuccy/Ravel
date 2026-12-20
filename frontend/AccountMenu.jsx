@@ -75,8 +75,10 @@ function AccountDialog({user,onClose,onUserUpdated,onSessionEnded}) {
     try {
       if(mode==='username') {onUserUpdated(await api('/account/username',{username:newUsername,currentPassword},'POST'));changeMode('overview');return;}
       if(mode==='password') await api('/account/password',{currentPassword,newPassword},'POST');
-      else if(mode==='delete') await api('/account',{currentPassword},'DELETE');
-      else return;
+      else if(mode==='delete') {
+        // Older servers still check the signed-in name during a rolling update.
+        await api('/account',{currentPassword,confirmUsername:username},'DELETE');
+      } else return;
       setCurrentPassword('');setNewPassword('');setRepeatPassword('');
       onSessionEnded(mode==='password' ? 'passwordChanged' : 'accountDeleted');
     } catch(cause) {if(mounted.current) {if(cause.status===401) onSessionEnded('sessionExpired'); else setError(cause.message);}}
